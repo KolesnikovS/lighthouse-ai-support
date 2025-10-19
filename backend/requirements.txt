@@ -1,0 +1,15 @@
+fastapi==0.104.1
+uvicorn==0.24.0
+sqlalchemy==2.0.23
+psycopg2-binary==2.9.9
+python-multipart==0.0.6
+pydantic==2.5.0
+httpx==0.25.2
+numpy==1.26.4
+requests==2.31.0
+pandas==2.1.3
+lancedb==0.8.0
+sentence-transformers==2.7.0
+torch==2.3.1
+transformers==4.41.2
+ollama==0.1.6

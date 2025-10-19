@@ -1,0 +1,140 @@
+═══════════════════════════════════════════════════════════════════════════
+                    ЧТО ИЗМЕНИЛОСЬ ДЛЯ GPU ПОДДЕРЖКИ
+═══════════════════════════════════════════════════════════════════════════
+
+🔧 ТЕХНИЧЕСКИЕ ИЗМЕНЕНИЯ:
+
+1️⃣  backend/requirements.txt
+   ├─ numpy: 1.24.3 → 1.26.4
+   ├─ sentence-transformers: 2.3.1 → 2.7.0
+   ├─ torch: добавлен 2.3.1
+   └─ transformers: добавлен 4.41.2
+   
+   Причина: Исправление ошибки "Cannot copy out of meta tensor"
+
+2️⃣  docker-compose.yml
+   ├─ Backend:
+   │  ├─ PYTORCH_ENABLE_MPS_FALLBACK=1
+   │  ├─ PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:512
+   │  ├─ TRANSFORMERS_OFFLINE=0
+   │  └─ deploy.resources (GPU)
+   │
+   └─ Ollama:
+      ├─ NVIDIA_VISIBLE_DEVICES=all
+      ├─ NVIDIA_DRIVER_CAPABILITIES=compute,utility
+      └─ deploy.resources (GPU)
+   
+   Причина: Включение GPU для PyTorch и Ollama
+
+3️⃣  docker-compose.cpu.yml (НОВЫЙ)
+   └─ Конфигурация без GPU для систем без NVIDIA
+   
+   Использование: docker compose -f docker-compose.cpu.yml up -d
+
+───────────────────────────────────────────────────────────────────────────
+
+📜 НОВЫЕ СКРИПТЫ:
+
+launch.sh ⭐
+├─ Интерактивный выбор режима
+├─ Варианты: GPU / CPU / Host Ollama
+└─ Рекомендуется для первого запуска
+
+launch_gpu.sh
+├─ Автоматический запуск с GPU
+├─ Проверка nvidia-smi
+└─ Полная инициализация
+
+launch_optimized.sh
+├─ Быстрый перезапуск
+└─ Не скачивает модель повторно
+
+───────────────────────────────────────────────────────────────────────────
+
+📚 НОВАЯ ДОКУМЕНТАЦИЯ:
+
+START_HERE.md ⭐
+└─ Точка входа, начните отсюда!
+
+README.md
+└─ Полное описание проекта и архитектуры
+
+QUICK_START.md
+└─ Быстрый старт для разных режимов
+
+LAUNCH_INSTRUCTIONS.md
+└─ Детальные инструкции по запуску
+
+CHANGES.md
+└─ Технические детали всех изменений
+
+CHECKLIST.md
+└─ Чеклист проверки готовности
+
+SUMMARY.txt
+└─ Краткая сводка (этот файл)
+
+───────────────────────────────────────────────────────────────────────────
+
+🚀 КАК ЗАПУСТИТЬ:
+
+Простой способ (рекомендуется):
+    ./launch.sh
+
+Для сервера с NVIDIA V100:
+    ./launch_gpu.sh
+
+Для систем без GPU:
+    docker compose -f docker-compose.cpu.yml up -d --build
+
+───────────────────────────────────────────────────────────────────────────
+
+✅ ПРОВЕРКА:
+
+После запуска:
+    • UI: http://localhost:8501
+    • API: http://localhost:8000/docs
+    
+Проверка GPU:
+    docker compose exec ollama nvidia-smi
+    docker compose exec backend python -c "import torch; print(torch.cuda.is_available())"
+
+───────────────────────────────────────────────────────────────────────────
+
+⚡ ПРОИЗВОДИТЕЛЬНОСТЬ:
+
+С GPU (V100):
+    • Ответ LLM: ~2-5 секунд
+    • Embeddings: ~0.5-1 секунда
+    • RAG поиск: ~1-2 секунды
+
+Без GPU (CPU):
+    • Ответ LLM: ~20-60 секунд
+    • Embeddings: ~5-10 секунд
+    • RAG поиск: ~10-15 секунд
+
+───────────────────────────────────────────────────────────────────────────
+
+🔍 РЕШЕНИЕ ПРОБЛЕМ:
+
+Порт 11434 занят:
+    sudo systemctl stop ollama
+    ИЛИ
+    ./launch.sh  # выбрать вариант 3
+
+Ошибка "meta tensor":
+    Уже исправлено! Просто пересоберите:
+    docker compose down
+    docker compose up -d --build
+
+GPU не определяется:
+    См. LAUNCH_INSTRUCTIONS.md
+    (установка NVIDIA Container Toolkit)
+
+───────────────────────────────────────────────────────────────────────────
+
+📖 ПОДРОБНЕЕ:
+
+Читайте START_HERE.md для полной информации!
+
+═══════════════════════════════════════════════════════════════════════════

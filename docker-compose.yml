@@ -1,0 +1,100 @@
+version: '3.8'
+
+services:
+  backend:
+    build: 
+      context: ./backend  # указываем папку backend как контекст сборки
+      dockerfile: Dockerfile
+    container_name: support-agent-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=support_agent
+      - DB_USER=postgres
+      - DB_PASSWORD=password
+      - USE_SQLITE=false
+      - PYTHONPATH=/app  # добавляем PYTHONPATH
+      - PYTORCH_ENABLE_MPS_FALLBACK=1
+      - PYTORCH_CUDA_ALLOC_CONF=max_split_size_mb:512
+      - TRANSFORMERS_OFFLINE=0
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      # Монтирование отключено для production - используем COPY в Dockerfile
+      # - ./backend/app:/app/app  # монтируем папку app
+      - rag_index:/app/rag_index  # volume для RAG индекса
+    networks:
+      - support-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: support-agent-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - BACKEND_URL=http://backend:8000
+    depends_on:
+      - backend
+    networks:
+      - support-network
+
+  db:
+    image: postgres:13
+    container_name: support-agent-db
+    environment:
+      - POSTGRES_DB=support_agent
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - support-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: support-agent-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+      - NVIDIA_VISIBLE_DEVICES=all
+      - NVIDIA_DRIVER_CAPABILITIES=compute,utility
+    networks:
+      - support-network
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+volumes:
+  postgres_data:
+  ollama_data:
+  rag_index:
+
+networks:
+  support-network:
+    driver: bridge

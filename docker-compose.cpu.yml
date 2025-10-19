@@ -1,0 +1,85 @@
+version: '3.8'
+
+# Конфигурация для запуска БЕЗ GPU (только CPU)
+# Использование: docker compose -f docker-compose.cpu.yml up -d
+
+services:
+  backend:
+    build: 
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: support-agent-backend
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=support_agent
+      - DB_USER=postgres
+      - DB_PASSWORD=password
+      - USE_SQLITE=false
+      - PYTHONPATH=/app
+      - PYTORCH_ENABLE_MPS_FALLBACK=1
+      - TRANSFORMERS_OFFLINE=0
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - rag_index:/app/rag_index
+    networks:
+      - support-network
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: support-agent-frontend
+    ports:
+      - "8501:8501"
+    environment:
+      - BACKEND_URL=http://backend:8000
+    depends_on:
+      - backend
+    networks:
+      - support-network
+
+  db:
+    image: postgres:13
+    container_name: support-agent-db
+    environment:
+      - POSTGRES_DB=support_agent
+      - POSTGRES_USER=postgres
+      - POSTGRES_PASSWORD=password
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - support-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: support-agent-ollama
+    ports:
+      - "11434:11434"
+    volumes:
+      - ollama_data:/root/.ollama
+    environment:
+      - OLLAMA_HOST=0.0.0.0
+    networks:
+      - support-network
+
+volumes:
+  postgres_data:
+  ollama_data:
+  rag_index:
+
+networks:
+  support-network:
+    driver: bridge
+
