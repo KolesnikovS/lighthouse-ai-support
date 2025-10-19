@@ -1,5 +1,15 @@
 """
 Улучшенный RAG сервис с использованием LanceDB и sentence-transformers
+
+Настройки полностью соответствуют example_RAG/ingest.py и example_RAG/app.py:
+- Модель эмбеддингов: BAAI/bge-m3 (1024-dim)
+- Размер чанка: 1200 символов
+- Перекрытие чанков: 200 символов
+- Batch size для эмбеддингов: 64
+- TOP_K результатов: 3
+- Temperature для LLM: 0.2
+- Метрика поиска: cosine
+- Normalize embeddings: True
 """
 import os
 import json
@@ -14,14 +24,18 @@ import models
 
 logger = logging.getLogger(__name__)
 
-# Конфигурация
+# Конфигурация (настройки из example_RAG)
 INDEX_DIR = Path("/app/rag_index")
 DATA_DIR = Path("/app/example_RAG/data")
 DOCS_DIR = DATA_DIR / "docs"
 CASES_PATH = DATA_DIR / "cases.jsonl"
-TABLE_NAME = "knowledge_chunks"
-EMBEDDING_MODEL = "BAAI/bge-m3"  # 1024-dim embeddings
-TOP_K = 3
+TABLE_NAME = "chunks"  # Как в example_RAG
+EMBEDDING_MODEL = "BAAI/bge-m3"  # 1024-dim embeddings (из example_RAG)
+TOP_K = 3  # Из example_RAG
+CHUNK_SIZE = 1200  # Из example_RAG
+CHUNK_OVERLAP = 200  # Из example_RAG
+BATCH_SIZE = 64  # Из example_RAG
+TEMPERATURE = 0.2  # Из example_RAG
 
 class RAGServiceV2:
     """Улучшенный RAG сервис с векторным поиском"""
@@ -120,8 +134,13 @@ class RAGServiceV2:
         logger.info(f"Загружено {len(results)} кейсов")
         return results
     
-    def chunk_text(self, text: str, max_chars: int = 1200, overlap: int = 200) -> List[str]:
-        """Разбивка текста на чанки с перекрытием"""
+    def chunk_text(self, text: str, max_chars: int = CHUNK_SIZE, overlap: int = CHUNK_OVERLAP) -> List[str]:
+        """Разбивка текста на чанки с перекрытием
+        
+        Настройки из example_RAG:
+        - max_chars: 1200 символов на чанк
+        - overlap: 200 символов перекрытия
+        """
         text = " ".join(text.split())
         chunks = []
         i = 0
@@ -175,10 +194,11 @@ class RAGServiceV2:
             # Вычисляем эмбеддинги
             logger.info("Вычисление эмбеддингов...")
             texts = [x["text"] for x in to_insert]
+            # Настройки из example_RAG: batch_size=64, normalize_embeddings=True
             vectors = self.embedder.encode(
                 texts, 
                 normalize_embeddings=True,
-                batch_size=32,
+                batch_size=BATCH_SIZE,
                 show_progress_bar=False
             )
             
@@ -282,8 +302,9 @@ class RAGServiceV2:
         if user_context:
             user_info = f"\nПользователь: {user_context.get('name', 'Неизвестно')}, Отдел: {user_context.get('department', 'Неизвестно')}\n"
         
-        prompt = f"""Ты помощник технической поддержки Лайтхаус. Отвечай кратко и по делу на русском.
-Опирайся ТОЛЬКО на контекст ниже. Если информации недостаточно — скажи, чего не хватает и предложи обратиться к оператору.
+        # Промпт из example_RAG (адаптирован для Лайтхаус)
+        prompt = f"""Ты помощник по базе знаний. Отвечай кратко и по делу на русском.
+Опирайся ТОЛЬКО на контекст ниже. Если информации недостаточно — скажи, чего не хватает.
 В конце перечисли использованные источники в формате [1], [2], ...
 {user_info}
 Вопрос: {query}
@@ -296,6 +317,7 @@ class RAGServiceV2:
         try:
             import requests
             # Используем HTTP API Ollama (совместим с контейнером)
+            # Настройки из example_RAG: temperature=0.2
             response = requests.post(
                 "http://ollama:11434/api/generate",
                 json={
@@ -303,8 +325,7 @@ class RAGServiceV2:
                     "prompt": prompt,
                     "stream": False,
                     "options": {
-                        "temperature": 0.2,
-                        "num_predict": 512  # Ограничиваем длину ответа
+                        "temperature": TEMPERATURE  # Из example_RAG
                     }
                 },
                 timeout=300
